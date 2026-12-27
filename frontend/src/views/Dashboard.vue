@@ -11,10 +11,7 @@
       <button>Agendar</button>
     </form>
 
-    <div v-if="address">
-      <h3>Endereço detectado</h3>
-      <pre>{{ address }}</pre>
-    </div>
+    <p v-if="address"><strong>Endereço:</strong> {{ [address.logradouro, address.bairro, `${address.localidade}/${address.uf}`].filter(Boolean).join(', ') }}</p>
 
     <div>
       <h3>Meus Agendamentos</h3>
@@ -47,10 +44,10 @@ const mine = ref([])
 const address = ref(null)
 
 async function buscarCEP(){
+  address.value = null
   if(!cep.value) return
   try{
     const { data } = await api.get(`/utils/cep/${cep.value}`)
-    if (data?.erro) throw new Error('CEP não encontrado')
     address.value = data
   }catch(e){
     alert(e.response?.data?.error || e.message)
@@ -63,8 +60,7 @@ async function carregar(){
 }
 async function agendar(){
   try{
-    const patientId = (await api.get('/auth/me')).data.id
-    await api.post('/appointments', { patientId, date: new Date(date.value).toISOString(), reason: reason.value, cep: cep.value })
+    await api.post('/appointments', { date: new Date(date.value).toISOString(), reason: reason.value, cep: cep.value || undefined })
     alert('Agendado!')
     await carregar()
   }catch(e){

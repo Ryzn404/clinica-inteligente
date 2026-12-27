@@ -5,10 +5,6 @@
       <input v-model="name" placeholder="Nome completo" required />
       <input v-model="email" type="email" placeholder="E-mail" required />
       <input v-model="password" type="password" minlength="6" placeholder="Senha (mín. 6)" required />
-      <select v-model="role">
-        <option value="patient">Paciente</option>
-        <option value="secretary">Secretário(a)</option>
-      </select>
       <button>Criar conta</button>
     </form>
   </div>
@@ -21,10 +17,9 @@ const router = useRouter()
 const name = ref('')
 const email = ref('')
 const password = ref('')
-const role = ref('patient')
 async function submit(){
   try{
-    await api.post('/auth/register', { name: name.value, email: email.value, password: password.value, role: role.value })
+    await api.post('/auth/register', { name: name.value, email: email.value, password: password.value })
     alert('Conta criada! Faça login.')
     router.push('/login')
   }catch(e){

@@ -7,13 +7,14 @@
       <button>Entrar</button>
     </form>
     <p>Ainda não tem conta? <router-link to="/register">Cadastre-se</router-link></p>
-    <p><strong>Contatos:</strong> secretaria@clinic.com / 123456 — paciente@clinic.com / 123456</p>
+    <p v-if="dev"><strong>Contas de demonstração:</strong> secretaria@clinic.com e paciente@clinic.com, senha 123456</p>
   </div>
 </template>
 <script setup>
 import { ref } from 'vue'
 import { useAuth } from '../store/auth'
 import { useRouter } from 'vue-router'
+const dev = import.meta.env.DEV
 const email = ref('')
 const password = ref('')
 const auth = useAuth()

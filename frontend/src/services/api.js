@@ -7,4 +7,13 @@ api.interceptors.request.use(cfg => {
   if (token) cfg.headers.Authorization = `Bearer ${token}`
   return cfg
 })
+// sessão vencida: volta para o login
+api.interceptors.response.use(undefined, error => {
+  if (error.response?.status === 401 && localStorage.getItem('token')) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    window.location.assign('/login')
+  }
+  return Promise.reject(error)
+})
 export default api

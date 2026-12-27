@@ -9,7 +9,7 @@
         <div class="links">
           <router-link to="/">Início</router-link>
           <router-link to="/dashboard">Painel</router-link>
-          <router-link to="/admin">Admin</router-link>
+          <router-link v-if="auth.user?.role === 'secretary'" to="/admin">Admin</router-link>
         </div>
 
         <!-- Botão Entrar/Sair -->
@@ -29,13 +29,16 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from "vue";
+import { useRouter } from "vue-router";
 import { useAuth } from "./store/auth";
 
 const auth = useAuth();
+const router = useRouter();
 const isAuth = computed(() => !!auth.token);
 
 function logout() {
   auth.logout();
+  router.push("/login");
 }
 
 const isScrolled = ref(false);
@@ -85,7 +88,6 @@ body {
 
 .titulo {
   text-align: center;
-  font-size: 1.8rem;
   margin: 0;
   font-size: 250%;
 }
