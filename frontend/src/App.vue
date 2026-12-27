@@ -66,10 +66,8 @@ body {
 
 /* ===== CABEÇALHO FIXO ===== */
 .header {
-  position: fixed;
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
   background: white;
   transition: background 0.3s ease, box-shadow 0.3s ease;
   padding: 10px 20px;
@@ -89,7 +87,7 @@ body {
 .titulo {
   text-align: center;
   margin: 0;
-  font-size: 250%;
+  font-size: clamp(1.5rem, 6vw, 2.5rem);
 }
 
 .menu {
@@ -108,55 +106,65 @@ body {
 
 .links a {
   text-decoration: none;
-  color: #007bff;
+  color: #0062cc;
   font-weight: 500;
   transition: color 0.2s ease;
   font-size: larger;
 }
 
 .links a:hover {
-  color: #0056b3;
+  color: #004a99;
   text-decoration: underline;
-}
-
-.auth-btn button {
-  background: #007bff;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  padding: 6px 14px;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.auth-btn button:hover {
-  background: #0056b3;
 }
 
 /* ===== CONTEÚDO ===== */
 .container {
   max-width: 920px;
-  margin: 120px auto 0; /* Espaço para não ficar atrás do cabeçalho */
+  margin: 16px auto;
+  box-sizing: border-box;
   background: #fff;
-  padding: 32px;
+  padding: clamp(8px, 4vw, 32px);
   border-radius: 12px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
 }
 
 input, button, select, textarea {
+  font: inherit;
   padding: 8px;
   border: 1px solid #d3dbe9;
   border-radius: 8px;
 }
 
 button {
-  background: #007bff;
+  background: #0062cc;
   color: white;
   border: none;
   border-radius: 8px;
   padding: 6px 14px;
   cursor: pointer;
   transition: background 0.2s ease;
+}
+
+button:hover {
+  background: #004a99;
+}
+
+button:disabled {
+  background: #5f6b7a;
+  cursor: default;
+}
+
+.erro {
+  color: #b00020;
+}
+
+.sucesso {
+  color: #1b6e3c;
+}
+
+/* No celular, a tabela rola dentro do cartão */
+.tabela {
+  overflow-x: auto;
 }
 
 form {

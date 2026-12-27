@@ -4,6 +4,7 @@ import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 import Dashboard from '../views/Dashboard.vue'
 import Admin from '../views/Admin.vue'
+import NotFound from '../views/NotFound.vue'
 import { useAuth } from '../store/auth'
 
 const router = createRouter({
@@ -14,6 +15,7 @@ const router = createRouter({
     { path: '/register', component: Register },
     { path: '/dashboard', component: Dashboard, meta: { auth: true } },
     { path: '/admin', component: Admin, meta: { auth: true, role: 'secretary' } },
+    { path: '/:pathMatch(.*)*', component: NotFound },
   ]
 })
 

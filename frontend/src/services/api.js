@@ -16,4 +16,8 @@ api.interceptors.response.use(undefined, error => {
   }
   return Promise.reject(error)
 })
+
+export const errorMessage = (e) =>
+  e.response?.data?.error || 'Não foi possível falar com o servidor. Tente de novo em instantes.'
+
 export default api
