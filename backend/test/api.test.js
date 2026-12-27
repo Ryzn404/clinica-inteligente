@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
 
@@ -75,6 +76,23 @@ test('horário no passado ou perto de outra consulta é recusado', options, asyn
   assert.equal((await call('POST', '/appointments', { token, body: { date: inDays(-1) } })).status, 400)
   assert.equal((await call('POST', '/appointments', { token, body: { date } })).status, 201)
   assert.equal((await call('POST', '/appointments', { token, body: { date } })).status, 409)
+})
+
+test('pedidos ao mesmo tempo marcam uma consulta só', options, async (t) => {
+  // atrasa a checagem de horário, para que todos os pedidos cheguem antes da primeira gravação
+  const { default: Appointment } = await import('../src/models/Appointment.js')
+  const exists = Appointment.exists.bind(Appointment)
+  t.mock.method(Appointment, 'exists', async (filter) => {
+    const found = await exists(filter)
+    await sleep(100)
+    return found
+  })
+  const token = await login('bia@teste.com')
+  const before = (await call('GET', '/appointments/mine', { token })).body.length
+  const date = inDays(4)
+  const answers = await Promise.all([1, 2, 3].map(() => call('POST', '/appointments', { token, body: { date } })))
+  assert.deepEqual(answers.map((a) => a.status).sort(), [201, 409, 409])
+  assert.equal((await call('GET', '/appointments/mine', { token })).body.length, before + 1)
 })
 
 test('só a secretaria lista e exclui agendamentos', options, async () => {

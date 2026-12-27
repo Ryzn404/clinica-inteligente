@@ -13,6 +13,19 @@ const apptSchema = z.object({
   cep: z.string().trim().optional(),
 })
 
+// Fila por paciente: sem ela, dois pedidos juntos passam pela checagem de horário e marcam em dobro.
+// Fica na memória, então vale enquanto a API roda em um processo só.
+const queues = new Map()
+const inTurn = (patient, task) => {
+  const key = String(patient)
+  const result = (queues.get(key) ?? Promise.resolve()).then(task)
+  const tail = result.catch(() => {}).then(() => {
+    if (queues.get(key) === tail) queues.delete(key)
+  })
+  queues.set(key, tail)
+  return result
+}
+
 export const create = async (req, res, next) => {
   const parsed = apptSchema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message })
@@ -29,23 +42,23 @@ export const create = async (req, res, next) => {
       patient = patientId
     }
 
-    const near = { $gt: new Date(date.getTime() - HALF_HOUR), $lt: new Date(date.getTime() + HALF_HOUR) }
-    if (await Appointment.exists({ patient, date: near })) {
-      return res.status(409).json({ error: 'Já existe consulta próxima a esse horário' })
-    }
-
     // Endereço e clima são extras: se o serviço externo falhar, a consulta é marcada mesmo assim.
     const address = cep ? await findAddress(cep).catch(() => null) : null
     const weather = await findForecast(address?.localidade, date).catch(() => null)
 
-    const appointment = await Appointment.create({
-      patient,
-      date,
-      reason,
-      addressSnapshot: address,
-      weatherSnapshot: weather,
-      createdBy: req.user._id,
+    const near = { $gt: new Date(date.getTime() - HALF_HOUR), $lt: new Date(date.getTime() + HALF_HOUR) }
+    const appointment = await inTurn(patient, async () => {
+      if (await Appointment.exists({ patient, date: near })) return null
+      return Appointment.create({
+        patient,
+        date,
+        reason,
+        addressSnapshot: address,
+        weatherSnapshot: weather,
+        createdBy: req.user._id,
+      })
     })
+    if (!appointment) return res.status(409).json({ error: 'Já existe consulta próxima a esse horário' })
     res.status(201).json(appointment)
   } catch (e) {
     next(e)
