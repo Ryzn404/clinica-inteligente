@@ -1,43 +1,53 @@
-# 🏥 Clínica Inteligente
+# Clínica Inteligente
 
-Este projeto é um **sistema de autenticação e painel de gerenciamento** para clínicas médicas.
+Agendamento de consultas com dois perfis: o paciente marca e acompanha as próprias consultas, e a secretaria vê e cancela as de todos. Se o paciente informa o CEP, o sistema busca o endereço e, para os próximos dias, a previsão de chuva no horário marcado.
 
-## 📌 Objetivo do Projeto
+Projeto de estudo de 2025, revisado em 2026: corrigi falhas de permissão, atualizei as dependências e adicionei testes.
 
-O objetivo foi criar uma interface limpa e responsiva para:
-- Gerenciamento de usuários e pacientes
-- Autenticação de login (com JWT)
-- Acesso seguro a áreas administrativas
+## Tecnologias
 
-- ## 🛠 Tecnologias Utilizadas
+- **Frontend:** Vue 3, Vue Router, Pinia e Vite
+- **Backend:** Node.js, Express, MongoDB (Mongoose), JWT e Zod
+- **APIs externas:** ViaCEP e OpenWeather (opcional)
 
-- **Frontend:** HTML5, CSS3, Vue.js (ou React se preferir)
-- **Estilo:** CSS puro com efeitos de hover, sombras e layout responsivo
-- **Backend:** Node.js + Express
-- **Banco de Dados:** MongoDB (ou SQLite para versão simples)
-- **Autenticação:** JWT (JSON Web Token)
+## Como rodar
 
-- ## ⚙️ Como Rodar o Projeto
+Precisa de Node.js 22 ou mais novo e de um MongoDB. Com Docker, `docker compose up -d` sobe o banco.
 
-- ## 1️⃣ Pré-requisitos
-Certifique-se de ter instalado:
-- [Node.js](https://nodejs.org) (v16+)
-- [npm](https://www.npmjs.com/)
+```bash
+cd backend
+cp .env.example .env     # preencha o JWT_SECRET
+npm install
+npm run seed             # cria as contas de demonstração
+npm run dev              # http://localhost:4000
+```
 
-- ## 2️⃣ Instalar Dependências
-Backend
-- cd backend
-- npm install
-- npm run dev
-  
-Frontend
-- cd frontend
-- npm install
-- npm run dev
+Em outro terminal:
 
-- ## 3️⃣ Abra no navegador
-- http://localhost:5173
+```bash
+cd frontend
+npm install
+npm run dev              # http://localhost:5173
+```
 
-👨‍💻 Autor
+Contas de demonstração: `secretaria@clinic.com` e `paciente@clinic.com`, senha `123456`.
 
-Projeto desenvolvido por [Ryan Vinicius] 💻
+## Regras
+
+- O cadastro público só cria pacientes. A conta da secretaria vem do seed ou do banco.
+- O paciente só marca consulta para si. A secretaria pode marcar para qualquer paciente.
+- Não há duas consultas do mesmo paciente com menos de 30 minutos de diferença, nem consulta no passado.
+- Se o ViaCEP ou o OpenWeather estiver fora do ar, a consulta é marcada sem o endereço ou a previsão.
+
+## Testes
+
+Os testes da API usam um MongoDB real, em um banco que é apagado no início:
+
+```bash
+cd backend
+MONGO_URI_TEST=mongodb://localhost:27017/clinica_test npm test
+```
+
+## Licença
+
+[MIT](LICENSE)
