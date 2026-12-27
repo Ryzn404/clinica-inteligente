@@ -2,23 +2,28 @@ import jwt from 'jsonwebtoken'
 import User from '../models/User.js'
 
 export const authRequired = async (req, res, next) => {
+  const token = (req.headers.authorization || '').replace('Bearer ', '')
+  if (!token) return res.status(401).json({ error: 'Token ausente' })
+
+  let payload
   try {
-    const header = req.headers.authorization || ''
-    const token = header.replace('Bearer ', '')
-    if (!token) return res.status(401).json({ error: 'Token ausente' })
-    const payload = jwt.verify(token, process.env.JWT_SECRET)
-    const user = await User.findById(payload.id).lean()
+    payload = jwt.verify(token, process.env.JWT_SECRET)
+  } catch {
+    return res.status(401).json({ error: 'Token inválido' })
+  }
+
+  try {
+    const user = await User.findById(payload.id).select('-passwordHash').lean()
     if (!user) return res.status(401).json({ error: 'Usuário não encontrado' })
     req.user = user
     next()
   } catch (e) {
-    return res.status(401).json({ error: 'Token inválido' })
+    next(e)
   }
 }
 
 export const role = (roles = []) => (req, res, next) => {
-  if (!roles.length) return next()
-  if (!req.user || !roles.includes(req.user.role)) {
+  if (roles.length && !roles.includes(req.user?.role)) {
     return res.status(403).json({ error: 'Acesso negado' })
   }
   next()

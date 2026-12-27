@@ -1,95 +1,79 @@
+import mongoose from 'mongoose'
 import { z } from 'zod'
 import Appointment from '../models/Appointment.js'
-import axios from 'axios'
+import User from '../models/User.js'
+import { findAddress, findForecast } from '../services/external.js'
+
+const HALF_HOUR = 30 * 60 * 1000
 
 const apptSchema = z.object({
-  patientId: z.string().min(1),
-  date: z.string().datetime(), 
-  reason: z.string().optional(),
-  cep: z.string().min(8).max(9).optional()
+  patientId: z.string().optional(),
+  date: z.iso.datetime('Data inválida').transform((d) => new Date(d)),
+  reason: z.string().trim().max(200, 'Motivo longo demais').optional(),
+  cep: z.string().trim().optional(),
 })
 
-async function fetchCep(cep) {
-  if (!cep) return null
-  const clean = cep.replace(/\D/g, '')
-  const r = await axios.get(`https://viacep.com.br/ws/${clean}/json/`)
-  return r.data
-}
+export const create = async (req, res, next) => {
+  const parsed = apptSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message })
+  const { patientId, date, reason, cep } = parsed.data
+  if (date <= new Date()) return res.status(400).json({ error: 'Escolha um horário no futuro' })
 
-async function fetchWeather(city, dateISO) {
-  if (!city) return null
-  const key = process.env.OWM_KEY
-  if (!key) return null
-  const units = process.env.OWM_UNITS || 'metric'
-
-  const url = 'https://api.openweathermap.org/data/2.5/forecast'
-  const r = await axios.get(url, { params: { q: city, appid: key, units } })
-  const list = r.data?.list || []
-  const target = new Date(dateISO).getTime()
-  let best = null, bestDiff = Infinity
-  for (const it of list) {
-    const t = (it.dt || 0) * 1000
-    const diff = Math.abs(t - target)
-    if (diff < bestDiff) { best = it; bestDiff = diff }
-  }
-  if (!best) return null
-  const rain = (best.rain && (best.rain['3h'] || best.rain['1h'])) || 0
-  const weatherMain = best.weather?.[0]?.main || 'Clear'
-  return { at: best.dt, rainVolume: rain, weatherMain, raw: best }
-}
-
-export const create = async (req, res) => {
   try {
-    const data = apptSchema.parse(req.body)
-    const when = new Date(data.date)
-
-    const windowMs = 30 * 60 * 1000
-    const from = new Date(when.getTime() - windowMs)
-    const to = new Date(when.getTime() + windowMs)
-
-    const conflict = await Appointment.findOne({
-      patient: data.patientId,
-      date: { $gte: from, $lte: to }
-    })
-
-    if (conflict) return res.status(409).json({ error: 'Já existe consulta próxima a esse horário' })
-
-    let addressSnapshot = null
-    let city = null
-    if (data.cep) {
-      addressSnapshot = await fetchCep(data.cep)
-      city = addressSnapshot?.localidade
+    // Só a secretaria marca em nome de outra pessoa.
+    let patient = req.user._id
+    if (req.user.role === 'secretary' && patientId) {
+      if (!mongoose.isValidObjectId(patientId) || !(await User.exists({ _id: patientId }))) {
+        return res.status(400).json({ error: 'Paciente não encontrado' })
+      }
+      patient = patientId
     }
 
-    const weatherSnapshot = await fetchWeather(city, data.date)
+    const near = { $gt: new Date(date.getTime() - HALF_HOUR), $lt: new Date(date.getTime() + HALF_HOUR) }
+    if (await Appointment.exists({ patient, date: near })) {
+      return res.status(409).json({ error: 'Já existe consulta próxima a esse horário' })
+    }
 
-    const appt = await Appointment.create({
-      patient: data.patientId,
-      date: when,
-      reason: data.reason,
-      addressSnapshot,
-      weatherSnapshot,
-      createdBy: req.user._id
+    // Endereço e clima são extras: se o serviço externo falhar, a consulta é marcada mesmo assim.
+    const address = cep ? await findAddress(cep).catch(() => null) : null
+    const weather = await findForecast(address?.localidade, date).catch(() => null)
+
+    const appointment = await Appointment.create({
+      patient,
+      date,
+      reason,
+      addressSnapshot: address,
+      weatherSnapshot: weather,
+      createdBy: req.user._id,
     })
-    res.status(201).json(appt)
+    res.status(201).json(appointment)
   } catch (e) {
-    const msg = e.errors?.[0]?.message || e.response?.data?.message || e.message
-    res.status(400).json({ error: msg })
+    next(e)
   }
 }
 
-export const list = async (req, res) => {
-  const items = await Appointment.find().populate('patient', 'name email role').sort({ date: 1 })
-  res.json(items)
+export const list = async (req, res, next) => {
+  try {
+    res.json(await Appointment.find().populate('patient', 'name email role').sort({ date: 1 }))
+  } catch (e) {
+    next(e)
+  }
 }
 
-export const mine = async (req, res) => {
-  const items = await Appointment.find({ patient: req.user._id }).sort({ date: 1 })
-  res.json(items)
+export const mine = async (req, res, next) => {
+  try {
+    res.json(await Appointment.find({ patient: req.user._id }).sort({ date: 1 }))
+  } catch (e) {
+    next(e)
+  }
 }
 
-export const remove = async (req, res) => {
-  const { id } = req.params
-  await Appointment.findByIdAndDelete(id)
-  res.json({ ok: true })
+export const remove = async (req, res, next) => {
+  try {
+    const found = mongoose.isValidObjectId(req.params.id) && (await Appointment.findByIdAndDelete(req.params.id))
+    if (!found) return res.status(404).json({ error: 'Agendamento não encontrado' })
+    res.json({ ok: true })
+  } catch (e) {
+    next(e)
+  }
 }

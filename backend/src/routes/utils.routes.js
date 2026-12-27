@@ -1,8 +1,8 @@
 import { Router } from 'express'
-import { cepLookup, weather } from '../controllers/utils.controller.js'
-const r = Router()
+import { authRequired } from '../middlewares/auth.js'
+import { cepLookup } from '../controllers/utils.controller.js'
 
-r.get('/cep/:cep', cepLookup)
-r.get('/weather', weather)
+const r = Router()
+r.get('/cep/:cep', authRequired, cepLookup)
 
 export default r

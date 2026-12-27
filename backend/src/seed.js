@@ -1,24 +1,22 @@
-import mongoose from 'mongoose'
 import 'dotenv/config'
 import bcrypt from 'bcryptjs'
+import mongoose from 'mongoose'
 import User from './models/User.js'
 
-async function run() {
-  await mongoose.connect(process.env.MONGO_URI)
-  console.log('Mongo conectado')
-
-  const pwd = await bcrypt.hash('123456', 10)
-  const secretary = await User.findOneAndUpdate(
-    { email: 'secretaria@clinic.com' },
-    { name: 'Secretária Demo', email: 'secretaria@clinic.com', passwordHash: pwd, role: 'secretary' },
-    { upsert: true, new: true }
-  )
-  const patient = await User.findOneAndUpdate(
-    { email: 'paciente@clinic.com' },
-    { name: 'Paciente Demo', email: 'paciente@clinic.com', passwordHash: pwd, role: 'patient' },
-    { upsert: true, new: true }
-  )
-  console.log('Seed ok:', { secretary: secretary.email, patient: patient.email })
-  await mongoose.disconnect()
+if (process.env.NODE_ENV === 'production') {
+  console.error('As contas de demonstração têm senha pública: não rode o seed em produção.')
+  process.exit(1)
 }
-run().catch(console.error)
+
+const demo = [
+  { name: 'Secretária Demo', email: 'secretaria@clinic.com', role: 'secretary' },
+  { name: 'Paciente Demo', email: 'paciente@clinic.com', role: 'patient' },
+]
+
+await mongoose.connect(process.env.MONGO_URI)
+const passwordHash = await bcrypt.hash('123456', 10)
+for (const user of demo) {
+  await User.findOneAndUpdate({ email: user.email }, { ...user, passwordHash }, { upsert: true })
+}
+console.log('Contas criadas:', demo.map((u) => u.email).join(', '))
+await mongoose.disconnect()
